@@ -10,9 +10,11 @@ import {
   WifiOff, User, ArrowRight, Terminal, Code2, 
   Send, Lock, Crown, History, MessageSquare, Check, Copy, Trash2, FileText,
   MoreVertical, Pencil, Pin, Share2, Bell, Gem, ExternalLink, Folder,
-  Phone, LogOut, ArrowLeft, Search, Paperclip
+  Phone, LogOut, ArrowLeft, Search, Paperclip, Settings, Key, Eye, EyeOff
 } from 'lucide-react';
 import { ZedoLogo } from './components/ZedoLogo';
+import notificationIconAsset from './assets/images/notification_icon_1798525554992.jpg';
+import { getStoredGeminiApiKey, runZedoClientChat, saveStoredGeminiApiKey } from './services/zedoCore';
 
 type ViewMode = 'splash' | 'offline_gate' | 'login' | 'ai_mode';
 type AuthProvider = 'facebook' | 'gmail' | 'instagram' | 'phone';
@@ -243,6 +245,15 @@ export default function App() {
   const [renameModalOpen, setRenameModalOpen] = useState(false);
   const [newChatTitle, setNewChatTitle] = useState('');
   const [shareToast, setShareToast] = useState<string | null>(null);
+  const [geminiApiKey, setGeminiApiKey] = useState<string>(() => getStoredGeminiApiKey());
+  const [apiKeyModalOpen, setApiKeyModalOpen] = useState(false);
+  const [apiKeyDraft, setApiKeyDraft] = useState('');
+  const [showApiKeyValue, setShowApiKeyValue] = useState(false);
+  const [pendingActionAfterKey, setPendingActionAfterKey] = useState<
+    | { type: 'send'; text: string; attachedFile: AttachedFileData | null }
+    | { type: 'edit'; msgId: string; text: string; attachedFile: AttachedFileData | null }
+    | null
+  >(null);
 
   // Model Selector state ("Zedo Core": Regular Pass vs Premium Pass)
   const [modelSelectorOpen, setModelSelectorOpen] = useState(false);
@@ -353,8 +364,8 @@ export default function App() {
             localStorage.setItem('zedo_last_notif_time', String(now));
             const notification = new Notification("Want to Ask Zedo App?", {
               body: "Tap here to start chatting with Zedo AI.",
-              icon: "/src/assets/images/notification_icon_1798525554992.jpg",
-              badge: "/src/assets/images/notification_icon_1798525554992.jpg"
+              icon: notificationIconAsset,
+              badge: notificationIconAsset
             });
             notification.onclick = () => {
               window.focus();
@@ -1014,7 +1025,11 @@ export default function App() {
     }
   };
 
-  const dispatchZedoReply = async (userText: string, fileAttachment: AttachedFileData | null = null) => {
+  const dispatchZedoReply = async (
+    userText: string,
+    fileAttachment: AttachedFileData | null = null,
+    overrideApiKey?: string
+  ) => {
     setIsGenerating(true);
     try {
       let payloadMessage = userText;
@@ -1023,21 +1038,22 @@ export default function App() {
         setSchoolPendingInput(null);
       }
 
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          message: payloadMessage, 
-          clientTime: new Date().toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'short' }),
-          is18PlusVerified,
-          isOwner,
-          selectedModel,
-          attachedFile: fileAttachment ? { name: fileAttachment.name, content: fileAttachment.content } : null
-        })
+      const activeKey = (overrideApiKey ?? geminiApiKey).trim();
+      const data = await runZedoClientChat({
+        message: payloadMessage,
+        clientTime: new Date().toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'short' }),
+        is18PlusVerified,
+        isOwner,
+        selectedModel,
+        attachedFile: fileAttachment ? { name: fileAttachment.name, content: fileAttachment.content } : null,
+        apiKey: activeKey
       });
 
-      const data = await res.json();
-
+      if (data.missingApiKey) {
+        setApiKeyDraft(activeKey);
+        setShowApiKeyValue(false);
+        setApiKeyModalOpen(true);
+      }
       if (data.glitchPrank) {
         setGlitchActive(true);
         setTimeout(() => setGlitchActive(false), 3500);
@@ -1049,7 +1065,7 @@ export default function App() {
         setShow18Modal(true);
       }
 
-      const replyText = data.reply || data.error || 'Zedo AI processed your request successfully.';
+      const replyText = data.reply || 'Zedo AI processed your request successfully.';
 
       setChatMessages(prev => [
         ...prev,
@@ -1071,7 +1087,7 @@ export default function App() {
         {
           id: Math.random().toString(36).substring(2, 9),
           sender: 'zedo',
-          text: `Error connecting to Zedo core network: ${err.message || 'Unknown error'}`,
+          text: `Error connecting to Zedo core: ${err?.message || 'Unknown error'}`,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         }
       ]);
@@ -1080,14 +1096,15 @@ export default function App() {
     }
   };
 
-  const handleSendChat = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if ((!inputMessage.trim() && !attachedFile) || isGenerating || limitReached) return;
-
+  const executeSendChat = async (
+    userText: string,
+    activeFile: AttachedFileData | null,
+    overrideApiKey?: string
+  ) => {
     const effectivePremium = isPremium || isOwner;
     const hoursWait = effectivePremium ? 6 : 4;
 
-    if (inputMessage.length > 2000) {
+    if (userText.length > 2000) {
       const waitMs = hoursWait * 60 * 60 * 1000;
       const newResetTime = Date.now() + waitMs;
       setResetTime(newResetTime);
@@ -1111,8 +1128,6 @@ export default function App() {
       setIsListening(false);
     }
 
-    const activeFile = attachedFile;
-    const userText = inputMessage.trim() || (activeFile ? `Please read, summarize, and analyze "${activeFile.name}".` : '');
     setInputMessage('');
     setAttachedFile(null);
     setPlusMenuOpen(false);
@@ -1128,18 +1143,18 @@ export default function App() {
     };
 
     setChatMessages(prev => [...prev, newUserMsg]);
-    await dispatchZedoReply(userText, activeFile);
+    await dispatchZedoReply(userText, activeFile, overrideApiKey);
   };
 
-  const handleSaveEditedMessage = async (msgId: string) => {
-    if (isGenerating || limitReached) return;
+  const executeSaveEditedMessage = async (
+    msgId: string,
+    nextText: string,
+    overrideApiKey?: string
+  ) => {
     const idx = chatMessages.findIndex(m => m.id === msgId);
     if (idx === -1) return;
 
     const targetMsg = chatMessages[idx];
-    const nextText = editingMessageText.trim();
-    if (!nextText && !targetMsg.attachedFile) return;
-
     const effectivePremium = isPremium || isOwner;
     const hoursWait = effectivePremium ? 6 : 4;
 
@@ -1169,7 +1184,81 @@ export default function App() {
     setEditingMessageId(null);
     setEditingMessageText('');
 
-    await dispatchZedoReply(updatedUserMsg.text, updatedUserMsg.attachedFile || null);
+    await dispatchZedoReply(updatedUserMsg.text, updatedUserMsg.attachedFile || null, overrideApiKey);
+  };
+
+  const handleSendChat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if ((!inputMessage.trim() && !attachedFile) || isGenerating || limitReached) return;
+
+    const activeFile = attachedFile;
+    const userText = inputMessage.trim() || (activeFile ? `Please read, summarize, and analyze "${activeFile.name}".` : '');
+
+    if (!geminiApiKey.trim()) {
+      setPendingActionAfterKey({ type: 'send', text: userText, attachedFile: activeFile });
+      setApiKeyDraft('');
+      setShowApiKeyValue(false);
+      setApiKeyModalOpen(true);
+      setShareToast('Paste your free Gemini API key to start chatting.');
+      setTimeout(() => setShareToast(null), 3000);
+      return;
+    }
+
+    await executeSendChat(userText, activeFile);
+  };
+
+  const handleSaveEditedMessage = async (msgId: string) => {
+    if (isGenerating || limitReached) return;
+    const idx = chatMessages.findIndex(m => m.id === msgId);
+    if (idx === -1) return;
+
+    const targetMsg = chatMessages[idx];
+    const nextText = editingMessageText.trim();
+    if (!nextText && !targetMsg.attachedFile) return;
+
+    if (!geminiApiKey.trim()) {
+      setPendingActionAfterKey({
+        type: 'edit',
+        msgId,
+        text: nextText || `Please read, summarize, and analyze "${targetMsg.attachedFile?.name}".`,
+        attachedFile: targetMsg.attachedFile || null
+      });
+      setApiKeyDraft('');
+      setShowApiKeyValue(false);
+      setApiKeyModalOpen(true);
+      setShareToast('Paste your free Gemini API key to resend.');
+      setTimeout(() => setShareToast(null), 3000);
+      return;
+    }
+
+    await executeSaveEditedMessage(msgId, nextText);
+  };
+
+  const handleSaveApiKeyModal = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const trimmed = apiKeyDraft.trim();
+    saveStoredGeminiApiKey(trimmed);
+    setGeminiApiKey(trimmed);
+
+    if (!trimmed) {
+      setPendingActionAfterKey(null);
+      setApiKeyModalOpen(false);
+      setShareToast('API key removed from this browser.');
+      setTimeout(() => setShareToast(null), 2500);
+      return;
+    }
+
+    setApiKeyModalOpen(false);
+    setShareToast('Gemini API key saved!');
+    setTimeout(() => setShareToast(null), 2500);
+
+    const queued = pendingActionAfterKey;
+    setPendingActionAfterKey(null);
+    if (queued?.type === 'send') {
+      await executeSendChat(queued.text, queued.attachedFile, trimmed);
+    } else if (queued?.type === 'edit') {
+      await executeSaveEditedMessage(queued.msgId, queued.text, trimmed);
+    }
   };
 
   useEffect(() => {
@@ -1543,6 +1632,24 @@ export default function App() {
             >
               <Plus className="w-3.5 h-3.5" />
               <span className="hidden xs:inline">New</span>
+            </button>
+            <button
+              onClick={() => {
+                setThreeDotMenuOpen(false);
+                setApiKeyDraft(geminiApiKey);
+                setShowApiKeyValue(false);
+                setApiKeyModalOpen(true);
+              }}
+              title="API Key Settings"
+              aria-label="API Key Settings"
+              className="relative w-9 h-9 rounded-full bg-neutral-900 border border-neutral-800 flex items-center justify-center hover:bg-neutral-800 transition-all active:scale-95"
+            >
+              <Settings className={`w-4 h-4 ${geminiApiKey.trim() ? 'text-cyan-300' : 'text-amber-300'}`} />
+              <span
+                className={`absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full ${
+                  geminiApiKey.trim() ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'
+                }`}
+              />
             </button>
             <button 
               onClick={() => setThreeDotMenuOpen(!threeDotMenuOpen)}
@@ -2607,6 +2714,105 @@ export default function App() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* GEMINI API KEY SETTINGS MODAL */}
+      {apiKeyModalOpen && (
+        <div className="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 z-50 animate-fadeIn">
+          <form
+            onSubmit={handleSaveApiKeyModal}
+            className="bg-neutral-900 border border-neutral-800 rounded-2xl max-w-sm w-full p-6 text-white relative shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setPendingActionAfterKey(null);
+                setApiKeyModalOpen(false);
+              }}
+              aria-label="Close settings"
+              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-neutral-800 flex items-center justify-center text-neutral-400 hover:text-white transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="w-12 h-12 rounded-full bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center mx-auto mb-4 shadow-lg">
+              <Key className="w-5 h-5 text-cyan-300" />
+            </div>
+
+            <h3 className="text-lg font-serif text-center mb-1.5">Zedo Core API Key</h3>
+            <p className="text-xs text-neutral-400 text-center leading-relaxed mb-4">
+              Paste your free Gemini API key below. It is saved only in your browser&apos;s localStorage so Zedo works directly without a backend server.
+            </p>
+
+            <a
+              href="https://aistudio.google.com/apikey"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mb-4 w-full py-2.5 px-3 rounded-xl bg-neutral-950 border border-cyan-500/30 hover:border-cyan-400/60 text-xs text-cyan-300 hover:text-cyan-200 flex items-center justify-center gap-2 transition-colors"
+            >
+              <span>Get a free Gemini API key at Google AI Studio</span>
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+            </a>
+
+            <div className="relative mb-4">
+              <input
+                type={showApiKeyValue ? 'text' : 'password'}
+                value={apiKeyDraft}
+                onChange={e => setApiKeyDraft(e.target.value)}
+                placeholder="Paste your Gemini API key (AIza...)"
+                autoComplete="off"
+                spellCheck={false}
+                autoFocus
+                className="w-full bg-neutral-950 border border-neutral-800 focus:border-cyan-400/60 rounded-xl pl-3.5 pr-10 py-3 text-xs text-white font-mono focus:outline-none placeholder:text-neutral-500"
+              />
+              <button
+                type="button"
+                onClick={() => setShowApiKeyValue(prev => !prev)}
+                aria-label={showApiKeyValue ? 'Hide API key' : 'Show API key'}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg flex items-center justify-center text-neutral-400 hover:text-white transition-colors"
+              >
+                {showApiKeyValue ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingActionAfterKey(null);
+                  setApiKeyModalOpen(false);
+                }}
+                className="flex-1 bg-neutral-800 text-neutral-300 font-medium py-2.5 rounded-xl hover:bg-neutral-700 transition-colors text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="flex-1 bg-white text-black font-semibold py-2.5 rounded-xl hover:bg-neutral-200 transition-colors text-xs"
+              >
+                Save Key
+              </button>
+            </div>
+
+            {geminiApiKey.trim() && (
+              <button
+                type="button"
+                onClick={() => {
+                  saveStoredGeminiApiKey('');
+                  setGeminiApiKey('');
+                  setApiKeyDraft('');
+                  setPendingActionAfterKey(null);
+                  setApiKeyModalOpen(false);
+                  setShareToast('API key cleared from this browser.');
+                  setTimeout(() => setShareToast(null), 2500);
+                }}
+                className="mt-2.5 w-full py-2 rounded-xl text-[11px] text-red-400 hover:bg-red-950/40 transition-colors"
+              >
+                Remove Saved Key
+              </button>
+            )}
+          </form>
         </div>
       )}
 
