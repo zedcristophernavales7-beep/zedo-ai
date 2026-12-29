@@ -1,0 +1,258 @@
+@import "tailwindcss";
+
+@keyframes zedo-frost-pulse {
+  0%, 100% {
+    box-shadow: 0 0 18px rgba(34, 211, 238, 0.35), 0 0 38px rgba(59, 130, 246, 0.25), inset 0 0 14px rgba(103, 232, 249, 0.14);
+  }
+  50% {
+    box-shadow: 0 0 28px rgba(56, 189, 248, 0.65), 0 0 56px rgba(59, 130, 246, 0.4), inset 0 0 20px rgba(165, 243, 252, 0.24);
+  }
+}
+
+@keyframes zedo-frost-particle {
+  0% {
+    transform: translateY(6px) scale(0.6) rotate(0deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.95;
+  }
+  75% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(-22px) scale(1.15) rotate(120deg);
+    opacity: 0;
+  }
+}
+
+@keyframes zedo-spider-pulse {
+  0%, 100% {
+    box-shadow: 0 0 18px rgba(239, 68, 68, 0.55), 0 0 34px rgba(37, 99, 235, 0.45), inset 0 0 14px rgba(239, 68, 68, 0.18);
+  }
+  50% {
+    box-shadow: 0 0 28px rgba(239, 68, 68, 0.85), 0 0 46px rgba(59, 130, 246, 0.7), inset 0 0 20px rgba(59, 130, 246, 0.25);
+  }
+}
+
+@keyframes zedo-spider-swing {
+  0% {
+    transform: translate(-18px, -14px) rotate(-14deg) scale(0.92);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(14px, 3px) rotate(10deg) scale(1.04);
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-12px, -8px) rotate(-10deg) scale(0.96);
+    opacity: 0;
+  }
+}
+
+@keyframes zedo-2050-pulse {
+  0%, 100% {
+    box-shadow: 0 0 22px rgba(34, 211, 238, 0.6), 0 0 44px rgba(99, 102, 241, 0.4), inset 0 0 16px rgba(34, 211, 238, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 34px rgba(45, 212, 191, 0.85), 0 0 60px rgba(139, 92, 246, 0.55), inset 0 0 24px rgba(45, 212, 191, 0.28);
+  }
+}
+
+@keyframes zedo-wave-drift {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes zedo-scanline {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  20%, 80% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateY(420%);
+    opacity: 0;
+  }
+}
+
+@keyframes zedo-drone-hover {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px);
+  }
+  50% {
+    transform: translateY(-4px) translateX(4px);
+  }
+}
+
+@keyframes zedo-2050-lifecycle {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  8% {
+    opacity: 1;
+    transform: translateY(0px) scale(1);
+  }
+  90% {
+    opacity: 1;
+    transform: translateY(0px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(2px) scale(0.99);
+  }
+}
+
+@keyframes zedo-rainbow-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+@keyframes zedo-glossy-sheen {
+  0% {
+    transform: translateX(-130%) skewX(-20deg);
+  }
+  65%, 100% {
+    transform: translateX(240%) skewX(-20deg);
+  }
+}
+
+.animate-frost-glow {
+  animation: zedo-frost-pulse 2.4s ease-in-out infinite;
+}
+
+.animate-frost-particle {
+  animation: zedo-frost-particle 2.8s ease-in-out infinite;
+}
+
+.animate-spider-pulse {
+  animation: zedo-spider-pulse 1.4s ease-in-out infinite;
+}
+
+.animate-spider-swing {
+  animation: zedo-spider-swing 5s ease-in-out forwards;
+}
+
+.animate-zedo-2050-pulse {
+  animation: zedo-2050-pulse 2s ease-in-out infinite;
+}
+
+.animate-zedo-wave-slow {
+  animation: zedo-wave-drift 6s linear infinite;
+}
+
+.animate-zedo-wave-fast {
+  animation: zedo-wave-drift 3.6s linear infinite;
+}
+
+.animate-zedo-scanline {
+  animation: zedo-scanline 3.2s linear infinite;
+}
+
+.animate-zedo-drone {
+  animation: zedo-drone-hover 2.6s ease-in-out infinite;
+}
+
+.animate-zedo-2050-lifecycle {
+  animation: zedo-2050-lifecycle 10s ease-in-out forwards;
+}
+
+.zedo-rainbow-rim {
+  padding: 1.5px;
+  background: linear-gradient(
+    90deg,
+    #ff3b30,
+    #ff9500,
+    #ffcc00,
+    #34c759,
+    #22d3ee,
+    #3b82f6,
+    #a855f7,
+    #ec4899,
+    #ff3b30
+  );
+  background-size: 200% 100%;
+  animation: zedo-rainbow-flow 5s linear infinite;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+.animate-glossy-sheen {
+  animation: zedo-glossy-sheen 4.2s ease-in-out infinite;
+}
+
+@keyframes zedo-login-float {
+  0% {
+    transform: translateY(18px) translateX(0px) scale(0.7);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateY(-90px) translateX(12px) scale(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes zedo-login-orbit {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.06);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+@keyframes zedo-login-aura {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+}
+
+.animate-login-float {
+  animation: zedo-login-float 6.5s ease-in-out infinite;
+}
+
+.animate-login-orbit {
+  animation: zedo-login-orbit 18s linear infinite;
+}
+
+.animate-login-orbit-reverse {
+  animation: zedo-login-orbit 26s linear infinite reverse;
+}
+
+.animate-login-aura {
+  animation: zedo-login-aura 4s ease-in-out infinite;
+}
+

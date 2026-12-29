@@ -1,0 +1,6 @@
+{
+  "name": "Zedo",
+  "description": "A high-end, supermassive intelligent, ultra-minimalist dark-mode mobile web application.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
